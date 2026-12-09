@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Maze Runner — Interactive Q-Learning Sandbox</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="maze.js" defer></script>
+  <script src="renderer.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-badge" aria-hidden="true">🧭</span>
+      <div>
+        <h1>Maze Runner</h1>
+        <p class="subtitle">Interactive Tabular Q-Learning Sandbox</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="solvablePill" class="status-pill ok" role="status">BFS Optimal: —</span>
+      <a class="repo-link" href="https://github.com/pranavperingeth/Maze-Runner-CSEA-AI-ML-" target="_blank" rel="noopener noreferrer">
+        GitHub Repo ↗
+      </a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Maze and Training Controls">
+      <!-- 1. Maze & Holes -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Maze &amp; Holes</h2>
+          <button type="button" id="generateBtn" class="btn btn-secondary btn-sm">Generate Maze</button>
+        </div>
+
+        <div class="preset-grid" role="group" aria-label="Maze Presets">
+          <button type="button" class="btn btn-chip" data-preset="classic">5×8 Classic</button>
+          <button type="button" class="btn btn-chip active" data-preset="medium">15×15 Medium</button>
+          <button type="button" class="btn btn-chip" data-preset="hard">25×25 Hard</button>
+          <button type="button" class="btn btn-chip" data-preset="giant">41×41 Giant</button>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="rowsSlider">Rows</label>
+            <output id="rowsOut" for="rowsSlider">15</output>
+          </div>
+          <input type="range" id="rowsSlider" min="5" max="51" step="1" value="15">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="colsSlider">Cols</label>
+            <output id="colsOut" for="colsSlider">15</output>
+          </div>
+          <input type="range" id="colsSlider" min="5" max="51" step="1" value="15">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="pitsSlider">Holes / Pits (<code>X</code>)</label>
+            <output id="pitsOut" for="pitsSlider">6</output>
+          </div>
+          <input type="range" id="pitsSlider" min="0" max="80" step="1" value="6">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="loopsSlider">Extra Loops (%)</label>
+            <output id="loopsOut" for="loopsSlider">12%</output>
+          </div>
+          <input type="range" id="loopsSlider" min="0" max="35" step="1" value="12">
+        </div>
+
+        <fieldset class="brush-fieldset">
+          <legend>Click / Drag Grid Editor</legend>
+          <div class="brush-options">
+            <label class="brush-option">
+              <input type="radio" name="brush" value="#" checked>
+              <span class="swatch wall"></span><span>Wall <code>#</code></span>
+            </label>
+            <label class="brush-option">
+              <input type="radio" name="brush" value="X">
+              <span class="swatch pit"></span><span>Pit <code>X</code></span>
+            </label>
+            <label class="brush-option">
+              <input type="radio" name="brush" value=".">
+              <span class="swatch open"></span><span>Open <code>.</code></span>
+            </label>
+            <label class="brush-option">
+              <input type="radio" name="brush" value="S">
+              <span class="swatch start"></span><span>Start <code>S</code></span>
+            </label>
+            <label class="brush-option">
+              <input type="radio" name="brush" value="G">
+              <span class="swatch goal"></span><span>Goal <code>G</code></span>
+            </label>
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- 2. Hyperparameters -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Hyperparameters</h2>
+          <div class="panel-header-actions">
+            <button type="button" id="autoTuneBtn" class="btn btn-secondary btn-xs">Auto-Tune for Grid</button>
+            <button type="button" id="resetHyperBtn" class="btn btn-ghost btn-xs">Reset Defaults</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="alphaSlider">Learning Rate (α)</label>
+            <output id="alphaOut" for="alphaSlider">0.10</output>
+          </div>
+          <input type="range" id="alphaSlider" min="0.01" max="1.00" step="0.01" value="0.10">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="gammaSlider">Discount Factor (γ)</label>
+            <output id="gammaOut" for="gammaSlider">0.95</output>
+          </div>
+          <input type="range" id="gammaSlider" min="0.10" max="0.99" step="0.01" value="0.95">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="epsStartSlider">Initial Epsilon (ε₀)</label>
+            <output id="epsStartOut" for="epsStartSlider">1.00</output>
+          </div>
+          <input type="range" id="epsStartSlider" min="0.10" max="1.00" step="0.05" value="1.00">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="epsMinSlider">Min Epsilon (ε min)</label>
+            <output id="epsMinOut" for="epsMinSlider">0.05</output>
+          </div>
+          <input type="range" id="epsMinSlider" min="0.00" max="0.50" step="0.01" value="0.05">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="epsDecaySlider">Epsilon Decay</label>
+            <output id="epsDecayOut" for="epsDecaySlider">0.996</output>
+          </div>
+          <input type="range" id="epsDecaySlider" min="0.900" max="0.999" step="0.001" value="0.996">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="episodesSlider">Episodes</label>
+            <output id="episodesOut" for="episodesSlider">6000</output>
+          </div>
+          <input type="range" id="episodesSlider" min="500" max="30000" step="500" value="6000">
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="maxStepsSlider">Max Steps / Ep</label>
+            <output id="maxStepsOut" for="maxStepsSlider">400</output>
+          </div>
+          <input type="range" id="maxStepsSlider" min="50" max="3000" step="50" value="400">
+        </div>
+      </section>
+
+      <!-- 3. Reward Shaping -->
+      <section class="panel">
+        <details>
+          <summary class="details-summary">Reward Shaping</summary>
+          <div class="rewards-grid">
+            <div class="reward-field">
+              <label for="rGoalInput">Goal (<code>G</code>)</label>
+              <input type="number" id="rGoalInput" value="100" step="5">
+            </div>
+            <div class="reward-field">
+              <label for="rStepInput">Step (<code>.</code>)</label>
+              <input type="number" id="rStepInput" value="-1" step="1">
+            </div>
+            <div class="reward-field">
+              <label for="rWallInput">Wall Bump (<code>#</code>)</label>
+              <input type="number" id="rWallInput" value="-10" step="1">
+            </div>
+            <div class="reward-field">
+              <label for="rPitInput">Pit (<code>X</code>)</label>
+              <input type="number" id="rPitInput" value="-50" step="5">
+            </div>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <!-- Toolbar -->
+      <section class="panel toolbar" aria-label="Simulation Controls">
+        <div class="toolbar-buttons">
+          <button type="button" id="trainBtn" class="btn btn-primary">▶ Train Agent</button>
+          <button type="button" id="stopBtn" class="btn btn-danger" disabled>■ Stop</button>
+          <button type="button" id="watchRandomBtn" class="btn btn-secondary">Watch Random</button>
+          <button type="button" id="watchTrainedBtn" class="btn btn-secondary" disabled>Watch Trained</button>
+          <button type="button" id="resetQBtn" class="btn btn-ghost">Reset Q-Table</button>
+        </div>
+
+        <div class="toolbar-options">
+          <div class="speed-control">
+            <label for="speedSlider">Speed: <output id="speedOut" for="speedSlider">12</output> steps/s</label>
+            <input type="range" id="speedSlider" min="1" max="25" step="1" value="12">
+          </div>
+
+          <div class="overlay-toggles">
+            <label class="toggle-label" for="showPolicyChk">
+              <input type="checkbox" id="showPolicyChk" checked>
+              <span>Policy Arrows</span>
+            </label>
+            <label class="toggle-label" for="showHeatmapChk">
+              <input type="checkbox" id="showHeatmapChk">
+              <span>Q-Value Heatmap</span>
+            </label>
+            <label class="toggle-label" for="showTrailChk">
+              <input type="checkbox" id="showTrailChk" checked>
+              <span>Agent Trail</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Stats Strip -->
+      <section class="kpi-strip" aria-label="Training Metrics">
+        <div class="kpi-card">
+          <div class="kpi-label">Episode</div>
+          <div class="kpi-value" id="kpiEpisode">0 / 6000</div>
+          <progress id="trainProgress" max="6000" value="0"></progress>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Epsilon (ε)</div>
+          <div class="kpi-value" id="kpiEpsilon">1.000</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Success Rate (100-ep)</div>
+          <div class="kpi-value" id="kpiSuccess">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Trained Path vs Optimal</div>
+          <div class="kpi-value" id="kpiPath">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Random Baseline</div>
+          <div class="kpi-value" id="kpiRandom">—</div>
+        </div>
+      </section>
+
+      <!-- Maze Canvas Container -->
+      <section class="panel maze-stage">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="mazeCanvas" aria-label="Interactive Maze Grid"></canvas>
+        </div>
+        <div class="maze-footer">
+          <div class="legend">
+            <span><i class="swatch start"></i>Start (S)</span>
+            <span><i class="swatch goal"></i>Goal (G)</span>
+            <span><i class="swatch wall"></i>Wall (#)</span>
+            <span><i class="swatch pit"></i>Pit (X)</span>
+            <span><i class="swatch trail"></i>Agent Path</span>
+          </div>
+          <div id="rolloutStatus" class="rollout-status">Ready — click Train Agent or paint cells on the grid.</div>
+        </div>
+      </section>
+
+      <!-- Learning Curves Grid -->
+      <section class="charts-grid" aria-label="Learning Curves">
+        <div class="panel chart-card">
+          <canvas id="rewardChart" aria-label="Reward per episode chart"></canvas>
+        </div>
+        <div class="panel chart-card">
+          <canvas id="stepsChart" aria-label="Steps per episode chart"></canvas>
+        </div>
+        <div class="panel chart-card">
+          <canvas id="successChart" aria-label="Success rate chart"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

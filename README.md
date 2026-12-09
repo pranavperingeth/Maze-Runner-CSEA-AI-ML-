@@ -10,8 +10,15 @@
 **An autonomous Reinforcement Learning agent that learns to navigate hazardous grid mazes from scratch using Tabular Q-Learning and $\varepsilon$-greedy exploration — implemented in standalone Python, Gymnasium, and native C++17.**
 
 <p>
+  <a href="https://pranavperingeth.github.io/Maze-Runner-CSEA-AI-ML-/">
+    <img src="https://img.shields.io/badge/Live%20Web%20App-Launch%20Sandbox-38bdf8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch Live Web App" />
+  </a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++17" />
+  <img src="https://img.shields.io/badge/HTML5%20%2F%20JS-Web%20Worker-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="HTML5 / JS Web Worker" />
   <img src="https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white" alt="NumPy" />
   <img src="https://img.shields.io/badge/Matplotlib-11557C?style=for-the-badge&logo=plotly&logoColor=white" alt="Matplotlib" />
   <img src="https://img.shields.io/badge/Gymnasium-0081A5?style=for-the-badge&logo=openaigym&logoColor=white" alt="Gymnasium" />
@@ -39,10 +46,11 @@
 
 **Maze Runner** demonstrates how a reinforcement learning agent with **zero prior knowledge** of its environment learns to escape a maze filled with walls (`#`) and fatal pits (`X`) solely through trial, error, and scalar reward signals.
 
-Rather than relying on a black-box RL library, this repository provides **three complementary implementations** of the same Q-learning algorithm:
+Rather than relying on a black-box RL library, this repository provides **four complementary implementations** of the same Q-learning algorithm:
 
 | Implementation | Location | Highlights |
 | :--- | :--- | :--- |
+| **Interactive Web App** | [`docs/`](docs/) ([Live Demo](https://pranavperingeth.github.io/Maze-Runner-CSEA-AI-ML-/)) | Zero-dependency static app running Q-learning live in a Web Worker. Customize grid size (`5×5`–`51×51`), number of pits/holes (`X`), paint cells manually, tune all hyperparameters & rewards, and watch Before/After animations with policy arrows, Q-heatmap, and live learning curves. |
 | **Standalone Python** | [`maze_runner.py`](maze_runner.py) | Built from scratch using only `numpy` and `matplotlib`. Trains an agent directly on a grid maze and exports before/after trajectories, learning curves, and the learned policy map. |
 | **Modular Python + Gymnasium** | [`ai/`](ai/) (`main.py`, `maze_env.py`, `q_learning.py`, `visualize.py`, `experiments.py`) | Custom `gymnasium.Env` maze environment, BFS shortest-path optimality benchmark, animated GIF rollouts (`before_training.gif` / `after_training.gif`), and multi-seed hyperparameter & reward-shaping sweeps. |
 | **Native C++17 + Plotter** | [`ai/maze_qlearning.cpp`](ai/maze_qlearning.cpp) & [`ai/plot_results.py`](ai/plot_results.py) | Zero-dependency, high-speed C++17 Q-learning engine with ASCII terminal rendering, 5-seed experiment suite exported to CSV, and a Pandas/Matplotlib visualization script. |
@@ -128,6 +136,19 @@ git clone https://github.com/pranavperingeth/Maze-Runner-CSEA-AI-ML-.git
 cd Maze-Runner-CSEA-AI-ML-
 ```
 
+### Interactive Web App (`docs/`)
+Run the interactive sandbox locally with any static HTTP server (no build step required):
+```bash
+python3 -m http.server -d docs 8080
+```
+Then open `http://localhost:8080` in your browser.
+
+**Deploy to GitHub Pages (zero-config):**
+1. Go to your repository **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+3. Select branch **`main`** and folder **`/docs`**, then click **Save**.
+4. Your live app will be available at `https://pranavperingeth.github.io/Maze-Runner-CSEA-AI-ML-/`.
+
 ### Option 1: Standalone Python (`maze_runner.py`)
 Only requires `numpy` and `matplotlib`:
 ```bash
@@ -209,6 +230,13 @@ Both the Python (`ai/experiments.py`) and C++17 (`ai/maze_qlearning.cpp`) suites
 Maze-Runner-CSEA-AI-ML-/
 ├── assets/
 │   └── banner.jpg              # Project hero banner
+├── docs/                       # Deployable interactive web app (GitHub Pages / Vercel / Netlify)
+│   ├── index.html              # Layout, controls & canvas workspace
+│   ├── styles.css              # Dark-mode styling & responsive layout
+│   ├── maze.js                 # Solvable maze generator, pit placer, BFS & auto-tune
+│   ├── worker.js               # Tabular Q-learning Web Worker engine
+│   ├── renderer.js             # High-DPI maze, heatmap, policy & chart renderers
+│   └── app.js                  # UI orchestration & animated rollout playback
 ├── maze_runner.py              # Standalone NumPy + Matplotlib Q-learning script
 ├── before_after.png            # Random vs. trained agent path comparison
 ├── learning_curves.png         # Reward, steps, and success rate curves
