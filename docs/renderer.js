@@ -1,11 +1,18 @@
 /**
- * High-DPI HTML5 Canvas renderers for the Maze grid (with Q-heatmap, policy arrows,
- * and animated agent trail) and the 3 live learning curve charts.
+ * High-DPI HTML5 Canvas renderers for the rounded Maze grid (with vector
+ * policy chevrons, Q-heatmap, glowing nodes, hole pits) and gradient area charts.
  */
 (function (global) {
   "use strict";
 
-  const ARROWS = ["↑", "↓", "←", "→"];
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.rect(x, y, w, h);
+    }
+  }
 
   class MazeRenderer {
     constructor(canvas) {
@@ -20,7 +27,7 @@
       this.rows = rows;
       this.cols = cols;
       const availW = Math.max(280, (containerEl ? containerEl.clientWidth : 640) - 28);
-      const maxH = 540;
+      const maxH = 560;
       const rawCell = Math.floor(Math.min(availW / cols, maxH / rows));
       this.cellSize = Math.max(9, Math.min(48, rawCell));
 
@@ -41,7 +48,7 @@
       const y = clientY - rect.top;
       const c = Math.floor((x / rect.width) * this.cols);
       const r = Math.floor((y / rect.height) * this.rows);
-      if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return null;
+      if (r < 0 || nrOut(r, this.rows) || c < 0 || nrOut(c, this.cols)) return null;
       return { r, c };
     }
 
@@ -50,10 +57,13 @@
       const cols = grid[0].length;
       const cs = this.cellSize;
       const ctx = this.ctx;
+      const gap = cs >= 12 ? 1 : 0.5;
+      const size = cs - gap * 2;
+      const radius = Math.max(1.5, cs * 0.18);
 
       ctx.clearRect(0, 0, cols * cs, rows * cs);
 
-      // Compute heatmap min/max if enabled
+      // Compute heatmap min/max
       let qMin = 0;
       let qMax = 0;
       if (showHeatmap && Q) {
@@ -82,64 +92,97 @@
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const ch = grid[r][c];
-          const x = c * cs;
-          const y = r * cs;
+          const x = c * cs + gap;
+          const y = r * cs + gap;
 
           if (ch === "#") {
-            ctx.fillStyle = "#1e293b";
-            ctx.fillRect(x, y, cs, cs);
-            ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(x + 0.5, y + 0.5, cs - 1, cs - 1);
+            ctx.fillStyle = "#1c2533";
+            drawRoundedRect(ctx, x, y, size, size, radius);
+            ctx.fill();
+            // Faint top highlight
+            ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+            ctx.fillRect(x + radius * 0.5, y + 0.5, Math.max(1, size - radius), 1);
             continue;
           }
 
-          if (ch === "X") {
-            ctx.fillStyle = "#dc2626";
-          } else if (ch === "S") {
-            ctx.fillStyle = "#2563eb";
+          if (ch === "S") {
+            const grad = ctx.createLinearGradient(x, y, x + size, y + size);
+            grad.addColorStop(0, "#3b82f6");
+            grad.addColorStop(1, "#2563eb");
+            ctx.save();
+            ctx.shadowColor = "rgba(59, 130, 246, 0.55)";
+            ctx.shadowBlur = 8;
+            ctx.fillStyle = grad;
+            drawRoundedRect(ctx, x, y, size, size, radius);
+            ctx.fill();
+            ctx.restore();
           } else if (ch === "G") {
-            ctx.fillStyle = "#059669";
-          } else {
-            ctx.fillStyle = "#0f172a";
-          }
-          ctx.fillRect(x, y, cs, cs);
+            const grad = ctx.createLinearGradient(x, y, x + size, y + size);
+            grad.addColorStop(0, "#34d399");
+            grad.addColorStop(1, "#059669");
+            ctx.save();
+            ctx.shadowColor = "rgba(16, 185, 129, 0.7)";
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = grad;
+            drawRoundedRect(ctx, x, y, size, size, radius);
+            ctx.fill();
+            ctx.restore();
+          } else if (ch === "X") {
+            ctx.fillStyle = "#dc2626";
+            drawRoundedRect(ctx, x, y, size, size, radius);
+            ctx.fill();
 
-          // Optional Q-Value heatmap tint on open/start cells
+            // Dark inner circle ("hole")
+            ctx.fillStyle = "rgba(11, 15, 23, 0.72)";
+            ctx.beginPath();
+            ctx.arc(x + size / 2, y + size / 2, Math.max(2, size * 0.28), 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = "#111827";
+            drawRoundedRect(ctx, x, y, size, size, radius);
+            ctx.fill();
+          }
+
+          // Optional Q-Value heatmap tint
           if (showHeatmap && Q && (ch === "." || ch === "S") && qMax > qMin) {
             const off = (r * cols + c) * 4;
             const mx = Math.max(Q[off], Q[off + 1], Q[off + 2], Q[off + 3]);
             const mn = Math.min(Q[off], Q[off + 1], Q[off + 2], Q[off + 3]);
             if (mx !== mn) {
               const t = Math.max(0, Math.min(1, (mx - qMin) / (qMax - qMin)));
-              const hue = Math.round(t * 155); // red (0) -> green/teal (155)
-              ctx.fillStyle = `hsla(${hue}, 82%, 44%, 0.45)`;
-              ctx.fillRect(x, y, cs, cs);
+              const hue = Math.round(t * 155);
+              ctx.fillStyle = `hsla(${hue}, 82%, 44%, 0.42)`;
+              drawRoundedRect(ctx, x, y, size, size, radius);
+              ctx.fill();
             }
           }
 
-          // Subtle gridline
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-          ctx.lineWidth = 0.75;
-          ctx.strokeRect(x, y, cs, cs);
-
-          // Cell glyph for S / G / X
-          if ((ch === "S" || ch === "G" || ch === "X") && cs >= 12) {
+          // Cell labels (S / G always when >= 13px; X only when >= 22px)
+          if ((ch === "S" || ch === "G") && cs >= 13) {
             ctx.fillStyle = "#ffffff";
-            ctx.font = `bold ${Math.max(8, Math.floor(cs * 0.48))}px ui-monospace, monospace`;
+            ctx.font = `700 ${Math.max(8, Math.floor(cs * 0.45))}px "JetBrains Mono", monospace`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(ch, x + cs / 2, y + cs / 2 + 0.5);
+            ctx.fillText(ch, c * cs + cs / 2, r * cs + cs / 2 + 0.5);
+          } else if (ch === "X" && cs >= 22) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+            ctx.font = `700 ${Math.floor(cs * 0.34)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("X", c * cs + cs / 2, r * cs + cs / 2 + 0.5);
           }
         }
       }
 
-      // Policy arrows overlay
+      // Policy vector chevrons overlay (actions: 0=up, 1=down, 2=left, 3=right)
       if (showPolicy && Q && cs >= 10) {
-        ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-        ctx.font = `${Math.max(8, Math.floor(cs * 0.52))}px system-ui, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
+        const angles = [-Math.PI / 2, Math.PI / 2, Math.PI, 0];
+        const chevR = Math.max(2.5, cs * 0.22);
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.75)";
+        ctx.lineWidth = Math.max(1.2, cs * 0.08);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const ch = grid[r][c];
@@ -157,7 +200,18 @@
               if (v < mn) mn = v;
             }
             if (mx === mn) continue;
-            ctx.fillText(ARROWS[bestA], c * cs + cs / 2, r * cs + cs / 2 + 0.5);
+
+            const cx = c * cs + cs / 2;
+            const cy = r * cs + cs / 2;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angles[bestA]);
+            ctx.beginPath();
+            ctx.moveTo(-chevR * 0.55, -chevR * 0.75);
+            ctx.lineTo(chevR * 0.65, 0);
+            ctx.lineTo(-chevR * 0.55, chevR * 0.75);
+            ctx.stroke();
+            ctx.restore();
           }
         }
       }
@@ -165,8 +219,8 @@
       // Agent trail
       if (showTrail && path && path.length > 1) {
         ctx.save();
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = Math.max(2, cs * 0.2);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
+        ctx.lineWidth = Math.max(2, cs * 0.19);
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -179,14 +233,15 @@
         }
         ctx.stroke();
 
-        // Trail nodes
-        ctx.fillStyle = "#fbbf24";
-        const dotR = Math.max(1.5, cs * 0.14);
-        for (let i = 0; i < path.length; i++) {
-          const [pr, pc] = path[i];
-          ctx.beginPath();
-          ctx.arc(pc * cs + cs / 2, pr * cs + cs / 2, dotR, 0, Math.PI * 2);
-          ctx.fill();
+        if (cs >= 14) {
+          ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+          const dotR = Math.max(1.6, cs * 0.12);
+          for (let i = 0; i < path.length; i++) {
+            const [pr, pc] = path[i];
+            ctx.beginPath();
+            ctx.arc(pc * cs + cs / 2, pr * cs + cs / 2, dotR, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
       }
@@ -197,18 +252,22 @@
         const cx = ac * cs + cs / 2;
         const cy = ar * cs + cs / 2;
         ctx.save();
-        ctx.fillStyle = "#fde047";
-        ctx.strokeStyle = "#0f172a";
+        ctx.fillStyle = "#f59e0b";
+        ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = Math.max(1.5, cs * 0.08);
-        ctx.shadowColor = "rgba(250, 204, 21, 0.85)";
-        ctx.shadowBlur = 10;
+        ctx.shadowColor = "rgba(245, 158, 11, 0.85)";
+        ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(4, cs * 0.32), 0, Math.PI * 2);
+        ctx.arc(cx, cy, Math.max(4, cs * 0.3), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
     }
+  }
+
+  function nrOut(v, limit) {
+    return v >= limit;
   }
 
   function movingAverage(values, windowSize) {
@@ -222,37 +281,29 @@
     return out;
   }
 
-  function drawCurve(canvas, values, { title, color = "#38bdf8", windowSize = 100, fixedMin = null, fixedMax = null }) {
+  function drawCurve(canvas, values, { color = "#38bdf8", fixedMin = null, fixedMax = null } = {}) {
     const dpr = global.devicePixelRatio || 1;
     const w = canvas.clientWidth || 320;
-    const h = canvas.clientHeight || 190;
+    const h = canvas.clientHeight || 170;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = "#0d1117";
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
 
-    const padL = 46;
-    const padR = 12;
-    const padT = 26;
-    const padB = 22;
+    const padL = 42;
+    const padR = 10;
+    const padT = 10;
+    const padB = 14;
     const plotW = Math.max(10, w - padL - padR);
     const plotH = Math.max(10, h - padT - padB);
 
-    // Title
-    ctx.fillStyle = "#e6edf3";
-    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(title, padL, 6);
-
     if (!values || values.length === 0) {
-      ctx.strokeStyle = "#30363d";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
       ctx.strokeRect(padL, padT, plotW, plotH);
       ctx.fillStyle = "#8b949e";
-      ctx.font = "11px ui-monospace, monospace";
+      ctx.font = '11px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("Waiting for training…", padL + plotW / 2, padT + plotH / 2);
@@ -267,15 +318,13 @@
         if (fixedMax === null && values[i] > yMax) yMax = values[i];
       }
     }
-    if (yMax <= yMin) {
-      yMax = yMin + 1;
-    }
+    if (yMax <= yMin) yMax = yMin + 1;
 
-    // Horizontal gridlines + Y labels
-    ctx.strokeStyle = "rgba(48, 54, 61, 0.7)";
+    // 3 horizontal gridlines + labels
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
     ctx.lineWidth = 1;
     ctx.fillStyle = "#8b949e";
-    ctx.font = "10px ui-monospace, monospace";
+    ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (let i = 0; i <= 2; i++) {
@@ -289,46 +338,53 @@
       ctx.fillText(Math.abs(val) >= 100 ? Math.round(val) : val.toFixed(2).replace(/\.00$/, ""), padL - 6, y);
     }
 
-    // Downsample if huge
     const n = values.length;
-    const stride = Math.max(1, Math.floor(n / plotW));
+    const windowSize = Math.max(3, Math.round(n / 30));
     const avg = movingAverage(values, windowSize);
 
-    // Raw series (faded)
+    // Raw series at low alpha
     ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.22;
+    ctx.globalAlpha = 0.2;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let i = 0; i < n; i += stride) {
+    for (let i = 0; i < n; i++) {
       const x = padL + (i / Math.max(1, n - 1)) * plotW;
       const y = padT + (1 - (values[i] - yMin) / (yMax - yMin)) * plotH;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
-
-    // Moving average (crisp)
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 2;
+
+    // Gradient area fill under moving average
+    const areaGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    areaGrad.addColorStop(0, "rgba(245, 158, 11, 0.25)");
+    areaGrad.addColorStop(1, "rgba(245, 158, 11, 0.0)");
+
     ctx.beginPath();
-    for (let i = 0; i < n; i += stride) {
+    for (let i = 0; i < n; i++) {
       const x = padL + (i / Math.max(1, n - 1)) * plotW;
       const y = padT + (1 - (avg[i] - yMin) / (yMax - yMin)) * plotH;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    const lastX = padL + plotW;
-    const lastY = padT + (1 - (avg[n - 1] - yMin) / (yMax - yMin)) * plotH;
-    ctx.lineTo(lastX, lastY);
-    ctx.stroke();
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = areaGrad;
+    ctx.fill();
 
-    // X-axis label
-    ctx.fillStyle = "#8b949e";
-    ctx.font = "10px ui-monospace, monospace";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(`ep ${n}`, padL + plotW, h - 4);
+    // Moving average line
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = padL + (i / Math.max(1, n - 1)) * plotW;
+      const y = padT + (1 - (avg[i] - yMin) / (yMax - yMin)) * plotH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
   }
 
   global.MazeRenderer = MazeRenderer;
