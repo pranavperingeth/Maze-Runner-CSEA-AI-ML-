@@ -26,10 +26,10 @@
     resize(rows, cols, containerEl) {
       this.rows = rows;
       this.cols = cols;
-      const availW = Math.max(280, (containerEl ? containerEl.clientWidth : 640) - 28);
-      const maxH = 560;
+      const availW = Math.max(100, (containerEl ? containerEl.clientWidth : 640) - 28);
+      const maxH = Math.min(560, Math.max(310, global.innerHeight * 0.53));
       const rawCell = Math.floor(Math.min(availW / cols, maxH / rows));
-      this.cellSize = Math.max(9, Math.min(48, rawCell));
+      this.cellSize = Math.max(3, Math.min(62, rawCell));
 
       const cssW = cols * this.cellSize;
       const cssH = rows * this.cellSize;
@@ -57,6 +57,7 @@
       const cols = grid[0].length;
       const cs = this.cellSize;
       const ctx = this.ctx;
+      const light = document.documentElement.dataset.theme === "light";
       const gap = cs >= 12 ? 1 : 0.5;
       const size = cs - gap * 2;
       const radius = Math.max(1.5, cs * 0.18);
@@ -96,7 +97,7 @@
           const y = r * cs + gap;
 
           if (ch === "#") {
-            ctx.fillStyle = "#1c2533";
+            ctx.fillStyle = light ? "#485674" : "#526483";
             drawRoundedRect(ctx, x, y, size, size, radius);
             ctx.fill();
             // Faint top highlight
@@ -135,10 +136,10 @@
             // Dark inner circle ("hole")
             ctx.fillStyle = "rgba(11, 15, 23, 0.72)";
             ctx.beginPath();
-            ctx.arc(x + size / 2, y + size / 2, Math.max(2, size * 0.28), 0, Math.PI * 2);
+            ctx.arc(x + size / 2, y + size / 2, Math.max(1, size * 0.28), 0, Math.PI * 2);
             ctx.fill();
           } else {
-            ctx.fillStyle = "#111827";
+            ctx.fillStyle = light ? "#ffffff" : "#19253a";
             drawRoundedRect(ctx, x, y, size, size, radius);
             ctx.fill();
           }
@@ -178,7 +179,7 @@
       if (showPolicy && Q && cs >= 10) {
         const angles = [-Math.PI / 2, Math.PI / 2, Math.PI, 0];
         const chevR = Math.max(2.5, cs * 0.22);
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.75)";
+        ctx.strokeStyle = light ? "#334565" : "#d6def3";
         ctx.lineWidth = Math.max(1.2, cs * 0.08);
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -220,7 +221,7 @@
       if (showTrail && path && path.length > 1) {
         ctx.save();
         ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
-        ctx.lineWidth = Math.max(2, cs * 0.19);
+        ctx.lineWidth = Math.max(1, cs * 0.19);
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -258,7 +259,7 @@
         ctx.shadowColor = "rgba(245, 158, 11, 0.85)";
         ctx.shadowBlur = 12;
         ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(4, cs * 0.3), 0, Math.PI * 2);
+        ctx.arc(cx, cy, Math.max(1.5, cs * 0.3), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -302,7 +303,7 @@
     if (!values || values.length === 0) {
       ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
       ctx.strokeRect(padL, padT, plotW, plotH);
-      ctx.fillStyle = "#8b949e";
+      ctx.fillStyle = getComputedStyle(canvas).color;
       ctx.font = '11px "JetBrains Mono", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -323,7 +324,7 @@
     // 3 horizontal gridlines + labels
     ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#8b949e";
+    ctx.fillStyle = getComputedStyle(canvas).color;
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";

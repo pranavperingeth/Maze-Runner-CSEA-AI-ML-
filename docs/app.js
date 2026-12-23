@@ -120,6 +120,7 @@
 
   function setStatus(text, tone = "neutral") {
     els.rolloutStatus.textContent = text;
+    if (tone !== "neutral") document.getElementById("outcome").textContent = text;
     els.rolloutStatus.className = `status-line ${tone}`;
   }
 
@@ -263,7 +264,7 @@
     els.latestReward.textContent = "—";
     els.latestSteps.textContent = "—";
     els.latestSuccess.textContent = "—";
-    setStatus("Ready — click Train Agent or toggle Edit Maze to customize cells.", "neutral");
+    setStatus("Try Watch Random, then Train Agent to compare the routes.", "neutral");
 
     renderMaze();
     renderCharts();
@@ -283,10 +284,12 @@
   }
 
   function renderCharts() {
-    window.ChartRenderer.drawCurve(els.rewardChart, state.rewardLog, { color: "#38bdf8" });
-    window.ChartRenderer.drawCurve(els.stepsChart, state.stepsLog, { color: "#a78bfa", fixedMin: 0 });
+    const palette = getComputedStyle(document.documentElement);
+    const ink = key => palette.getPropertyValue(key).trim();
+    window.ChartRenderer.drawCurve(els.rewardChart, state.rewardLog, { color: ink("--accent") });
+    window.ChartRenderer.drawCurve(els.stepsChart, state.stepsLog, { color: ink("--violet"), fixedMin: 0 });
     window.ChartRenderer.drawCurve(els.successChart, state.successLog, {
-      color: "#10b981",
+      color: ink("--green"),
       fixedMin: 0,
       fixedMax: 1,
     });
@@ -303,6 +306,9 @@
 
   function loadMazeResult(res) {
     state.grid = res.grid;
+    if (!reducedMotion.matches) {
+      els.mazeCanvas.animate([{ opacity: 0.4, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 270, easing: "ease-out" });
+    }
     els.gridSizeCaption.textContent = `${state.grid.length}×${state.grid[0].length}`;
     mazeRenderer.resize(state.grid.length, state.grid[0].length, els.canvasWrap);
     updateSolvability();
@@ -353,40 +359,38 @@
     if (!ro || !ro.path || ro.path.length === 0) return;
 
     const path = ro.path;
-    let stepIdx = 0;
+    let step = 0;
     let lastTime = performance.now();
-
-    state.activePath = [path[0]];
-    state.agentPos = path[0];
-    renderMaze();
+    let previous = -1;
 
     function tick(now) {
-      const speed = parseInt(els.speedSlider.value, 10);
-      const interval = 1000 / speed;
-      if (now - lastTime >= interval) {
-        lastTime = now;
-        stepIdx++;
-        if (stepIdx >= path.length) {
-          state.activePath = path.slice();
-          state.agentPos = path[path.length - 1];
-          renderMaze();
-          const outcome = ro.success ? "REACHED GOAL" : "FAILED";
-          setStatus(
-            `${label}: ${outcome} in ${ro.steps} steps (reward: ${Math.round(ro.reward)})`,
-            ro.success ? "success" : "fail"
-          );
-          state.animFrame = null;
-          return;
-        }
-        state.activePath = path.slice(0, stepIdx + 1);
-        state.agentPos = path[stepIdx];
-        setStatus(`${label}: step ${stepIdx} / ${ro.steps}`, "neutral");
+      const dt = Math.min(100, now - lastTime);
+      lastTime = now;
+      step += dt * Number(els.speedSlider.value) / 1000;
+      if (reducedMotion.matches || step >= path.length - 1) {
+        state.activePath = path.slice();
+        state.agentPos = path[path.length - 1];
         renderMaze();
+        const outcome = ro.success ? "REACHED GOAL" : "FAILED";
+        setStatus(`${label}: ${outcome} in ${ro.steps} steps (reward: ${Math.round(ro.reward)})`,
+          ro.success ? "success" : "fail");
+        state.animFrame = null;
+        return;
       }
+
+      const i = Math.floor(step);
+      if (previous !== i) {
+        previous = i;
+        state.activePath = path.slice(0, i + 1);
+        setStatus(`${label}: step ${i} / ${ro.steps}`, "neutral");
+      }
+      // Only interpolate the marker. The learned trajectory stays discrete.
+      state.agentPos = path[i].map((v, axis) => v + (path[i + 1][axis] - v) * (step - i));
+      state.activePath[i + 1] = state.agentPos;
+      renderMaze();
       state.animFrame = requestAnimationFrame(tick);
     }
-
-    state.animFrame = requestAnimationFrame(tick);
+    tick(lastTime);
   }
 
   function runRandomPreview() {
@@ -720,6 +724,33 @@
     }
   });
 
-  // Initialize with 15x15 Medium preset
-  applyPreset("medium");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const themeButton = document.getElementById("theme");
+  function updateTheme() {
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeButton.querySelector("span").textContent = dark ? "Light" : "Dark";
+    themeButton.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    themeButton.setAttribute("aria-label", themeButton.title);
+    if (state.grid.length) {
+      renderMaze();
+      renderCharts();
+    }
+  }
+  themeButton.addEventListener("click", () => {
+    themeChoice = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = themeChoice;
+    try { localStorage.setItem("maze-theme", themeChoice); } catch {}
+    updateTheme();
+  });
+  systemTheme.addEventListener("change", () => {
+    if (themeChoice) return;
+    document.documentElement.dataset.theme = systemTheme.matches ? "dark" : "light";
+    updateTheme();
+  });
+  const config = document.querySelector(".config-toggle");
+  config.addEventListener("click", () => {
+    config.setAttribute("aria-expanded", String(config.getAttribute("aria-expanded") !== "true"));
+  });
+  updateTheme();
+  applyPreset("classic");
 })();
