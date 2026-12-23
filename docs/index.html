@@ -3,16 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
+  <script>
+    const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+    let themeChoice;
+    try { themeChoice = localStorage.getItem("maze-theme"); } catch {}
+    document.documentElement.dataset.theme = themeChoice || (systemTheme.matches ? "dark" : "light");
+  </script>
   <title>Maze Runner — Interactive Q-Learning Sandbox</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script src="engine.js?v=2" defer></script>
-  <script src="maze.js?v=2" defer></script>
-  <script src="renderer.js?v=2" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="engine.js?v=3" defer></script>
+  <script src="maze.js?v=3" defer></script>
+  <script src="renderer.js?v=3" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -28,12 +34,19 @@
       </div>
       <div>
         <h1>Maze Runner</h1>
-        <p class="subtitle">Interactive Tabular Q-Learning Sandbox</p>
+        <p class="subtitle">Tabular Q-learning lab</p>
       </div>
     </div>
 
     <div class="topbar-actions">
       <span id="solvablePill" class="status-pill ok" role="status">BFS Optimal: —</span>
+      <button id="theme" type="button" aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+          <path class="moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
+        </svg><span></span>
+      </button>
+      <a class="repo-link" href="https://github.com/pranavperingeth/Maze-Runner-CSEA-AI-ML-/blob/main/report.md" target="_blank" rel="noopener">Report ↗</a>
       <a class="repo-link" href="https://github.com/pranavperingeth/Maze-Runner-CSEA-AI-ML-" target="_blank" rel="noopener noreferrer">
         GitHub ↗
       </a>
@@ -42,7 +55,8 @@
 
   <div class="layout">
     <!-- Left Control Panel -->
-    <aside class="sidebar card" aria-label="Configuration Panel">
+    <button class="btn config-toggle" aria-expanded="false" aria-controls="settings" type="button">Maze, training &amp; rewards</button>
+    <aside id="settings" class="sidebar card" aria-label="Configuration Panel">
       <div class="tab-bar" role="tablist" aria-label="Configuration sections">
         <button type="button" class="tab-btn active" role="tab" id="tab-maze" aria-selected="true" aria-controls="panel-maze">Maze</button>
         <button type="button" class="tab-btn" role="tab" id="tab-training" aria-selected="false" aria-controls="panel-training">Training</button>
@@ -54,18 +68,22 @@
         <div class="section-label">Presets</div>
         <div class="preset-grid" role="group" aria-label="Maze Presets">
           <button type="button" class="preset-card" data-preset="classic">
+            <svg class="route" aria-hidden="true" viewBox="0 0 34 26"><path d="M3 5h12v8h9v8h6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span class="preset-title">Classic</span>
-            <span class="preset-meta">5×8 · 2 pits</span>
+            <span class="preset-meta">5×8 · Python maze</span>
           </button>
-          <button type="button" class="preset-card active" data-preset="medium">
+          <button type="button" class="preset-card" data-preset="medium">
+            <svg class="route" aria-hidden="true" viewBox="0 0 34 26"><path d="M3 6h8v13h7V6h10v14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span class="preset-title">Medium</span>
             <span class="preset-meta">15×15 · 6 pits</span>
           </button>
           <button type="button" class="preset-card" data-preset="hard">
+            <svg class="route" aria-hidden="true" viewBox="0 0 34 26"><path d="M3 5v15h7V5h8v15h6V9h6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span class="preset-title">Hard</span>
             <span class="preset-meta">25×25 · 18 pits</span>
           </button>
           <button type="button" class="preset-card" data-preset="giant">
+            <svg class="route" aria-hidden="true" viewBox="0 0 34 26"><path d="M3 5h25v14H9v-8h12v3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span class="preset-title">Giant</span>
             <span class="preset-meta">41×41 · 35 pits</span>
           </button>
@@ -105,7 +123,7 @@
         </div>
 
         <button type="button" id="generateBtn" class="btn btn-secondary btn-full">
-          🎲 Generate New Maze
+           Generate New Maze
         </button>
       </section>
 
@@ -189,7 +207,7 @@
         </div>
 
         <div class="btn-pair">
-          <button type="button" id="autoTuneBtn" class="btn btn-secondary">✨ Auto-tune for this grid</button>
+          <button type="button" id="autoTuneBtn" class="btn btn-secondary">Auto-tune for this grid</button>
           <button type="button" id="resetHyperBtn" class="btn btn-ghost">↺ Defaults</button>
         </div>
       </section>
@@ -232,8 +250,8 @@
           <button type="button" id="stopBtn" class="btn btn-danger-outline" hidden>■ Stop</button>
 
           <div class="segmented-group" role="group" aria-label="Playback and Reset">
-            <button type="button" id="watchRandomBtn" class="seg-btn">🎲 Watch Random</button>
-            <button type="button" id="watchTrainedBtn" class="seg-btn" disabled>🏆 Watch Trained</button>
+            <button type="button" id="watchRandomBtn" class="seg-btn">Watch Random</button>
+            <button type="button" id="watchTrainedBtn" class="seg-btn" disabled>Watch Trained</button>
             <button type="button" id="resetQBtn" class="seg-btn">↺ Reset</button>
           </div>
         </div>
@@ -269,7 +287,6 @@
         <div class="card kpi-card">
           <div class="kpi-head">
             <span class="kpi-label">Episode</span>
-            <span class="kpi-icon" aria-hidden="true">⚡</span>
           </div>
           <div class="kpi-value" id="kpiEpisode">0 / 6000</div>
           <div class="progress-track" aria-hidden="true">
@@ -280,31 +297,27 @@
         <div class="card kpi-card">
           <div class="kpi-head">
             <span class="kpi-label">Epsilon (ε)</span>
-            <span class="kpi-icon" aria-hidden="true">🧭</span>
           </div>
           <div class="kpi-value" id="kpiEpsilon">1.000</div>
         </div>
 
         <div class="card kpi-card">
           <div class="kpi-head">
-            <span class="kpi-label">Success Rate</span>
-            <span class="kpi-icon" aria-hidden="true">📈</span>
+            <span class="kpi-label" title="Wins over the most recent 100 episodes">Success rate</span>
           </div>
           <div class="kpi-value" id="kpiSuccess">—</div>
         </div>
 
         <div class="card kpi-card">
           <div class="kpi-head">
-            <span class="kpi-label">Trained vs Optimal</span>
-            <span class="kpi-icon" aria-hidden="true">🏁</span>
+            <span class="kpi-label" title="Trained steps compared with shortest safe distance">Path / BFS</span>
           </div>
           <div class="kpi-value" id="kpiPath">—</div>
         </div>
 
         <div class="card kpi-card">
           <div class="kpi-head">
-            <span class="kpi-label">Random Baseline</span>
-            <span class="kpi-icon" aria-hidden="true">🎲</span>
+            <span class="kpi-label" title="Win rate over 200 random episodes">Random wins</span>
           </div>
           <div class="kpi-value" id="kpiRandom">—</div>
         </div>
@@ -314,7 +327,7 @@
       <section class="card maze-stage">
         <div class="stage-header">
           <div class="stage-title-group">
-            <h2>Environment</h2>
+            <h2>Maze</h2>
             <span id="gridSizeCaption" class="grid-caption">15×15</span>
           </div>
 
@@ -343,7 +356,7 @@
             </div>
 
             <button type="button" id="editMazeBtn" class="btn btn-secondary btn-sm" aria-pressed="false">
-              ✏️ Edit Maze
+              Edit Maze
             </button>
           </div>
         </div>
@@ -352,6 +365,7 @@
           <canvas id="mazeCanvas" aria-label="Interactive Maze Grid"></canvas>
         </div>
 
+        <div id="outcome" role="status" class="sr-only"></div>
         <div class="legend-row">
           <span class="legend-pill"><i class="swatch start"></i>Start (S)</span>
           <span class="legend-pill"><i class="swatch goal"></i>Goal (G)</span>
@@ -360,7 +374,7 @@
           <span class="legend-pill"><i class="swatch trail"></i>Agent Path</span>
         </div>
 
-        <div id="rolloutStatus" class="status-line neutral">
+        <div id="rolloutStatus" aria-live="off" class="status-line neutral">
           Ready — click Train Agent or toggle Edit Maze to customize cells.
         </div>
       </section>
@@ -385,7 +399,7 @@
 
         <div class="card chart-card">
           <div class="chart-header">
-            <span class="chart-title">Success Rate</span>
+            <span class="chart-title">Success rate</span>
             <span class="chart-latest" id="latestSuccess">—</span>
           </div>
           <canvas id="successChart" aria-label="Success rate chart"></canvas>
